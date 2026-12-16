@@ -2,7 +2,7 @@
 
 #include <vector>
 #include <utility>
-#include "Color.h"
+#include "../Color.h"
 
 class Board;
 

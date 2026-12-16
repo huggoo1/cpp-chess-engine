@@ -1,5 +1,5 @@
 #include "Pawn.h"
-#include "Board.h"
+#include "../Board.h"
 
 Pawn::Pawn(Color c) : Piece(c) {
 	dir_ = (c == Color::White)? -1 : 1;

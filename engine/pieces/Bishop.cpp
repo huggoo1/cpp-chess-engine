@@ -1,5 +1,5 @@
 #include "Bishop.h"
-#include "Board.h"
+#include "../Board.h"
 
 Bishop::Bishop(Color c) : Piece(c){
 	id_ = (c == Color::White)? 'B' : 'b';

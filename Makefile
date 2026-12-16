@@ -1,7 +1,7 @@
 CXX := g++
-CXXFLAGS := -std=c++20 -Wall -Wextra -g -Iengine -Iview
+CXXFLAGS := -std=c++20 -Wall -Wextra -g
 
-SRCS := $(wildcard *.cpp engine/*.cpp view/*.cpp)
+SRCS := $(wildcard *.cpp) $(wildcard engine/*.cpp) $(wildcard engine/pieces/*.cpp) $(wildcard engine/players/*.cpp) $(wildcard view/*.cpp)
 OBJS := $(SRCS:.cpp=.o)
 TARGET := mychess
 
@@ -13,7 +13,7 @@ $(TARGET): $(OBJS)
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-run: all
+run: $(TARGET)
 	./$(TARGET)
 
 clean:

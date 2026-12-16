@@ -1,14 +1,14 @@
 #pragma once
 
 #include "Piece.h"
-#include "Color.h"
+#include "../Color.h"
 #include <vector>
 #include <utility>
 
-class Rook : public Piece {
+class Knight : public Piece {
 public:
-	Rook (Color c);
-	~Rook() override = default;  
+	Knight (Color c);
+	~Knight() override = default;  
 
 	std::vector<std::pair<int, int>> getMoves(int r, int c, const Board& board) const override;
 	char getId() const override;

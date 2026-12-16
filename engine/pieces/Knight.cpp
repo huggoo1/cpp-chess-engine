@@ -1,5 +1,5 @@
 #include "Knight.h"
-#include "Board.h"
+#include "../Board.h"
 
 Knight::Knight(Color c) : Piece(c){
 	id_ = (c == Color::White)? 'N' : 'n';

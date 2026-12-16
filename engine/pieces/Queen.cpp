@@ -1,5 +1,5 @@
 #include "Queen.h"
-#include "Board.h"
+#include "../Board.h"
 
 Queen::Queen(Color c) : Piece(c){
 	id_ = (c == Color::White)? 'Q' : 'q';

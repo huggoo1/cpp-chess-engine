@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Piece.h"
-#include "Color.h"
+#include "../Color.h"
 #include <vector>
 #include <utility>
 

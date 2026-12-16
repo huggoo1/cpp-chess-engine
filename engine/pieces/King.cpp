@@ -1,5 +1,5 @@
 #include "King.h"
-#include "Board.h"
+#include "../Board.h"
 
 King::King(Color c) : Piece(c){
 	id_ = (c == Color::White)? 'K' : 'k';
