@@ -133,6 +133,8 @@ bool Board::movePiece(const char* move) {
 	if (!simulateMove(coordIni, coordEnd))
 		return false;
 
+	handlePromotion(coordEnd);
+
 	//CHANGE TURN
 	turn_ = (turn_ == Color::White) ? Color::Black : Color::White;
 	return true;
@@ -222,4 +224,36 @@ bool Board::hasLegalMoves(Color c) {
 	}
 
 	return false;
+}
+
+void Board::handlePromotion(const std::pair<int,int>& pos) {
+	Piece* piece = board_[pos.first][pos.second].get();
+	if (!piece) return;
+
+	char id = piece->getId();
+	bool isWhitePromo = (id == 'P' && pos.first == 0);
+	bool isBlackPromo = (id == 'p' && pos.first == NROW - 1);
+
+	if (!isBlackPromo && !isWhitePromo) return;
+	char choice;
+	std::cout << "Promote pawn to (q=Queen, r=Rook, b=Bishop, n=Knight): ";
+	std::cin >> choice;
+
+	switch (std::tolower(choice)) {
+	case 'q' : 
+		board_[pos.first][pos.second] = std::make_unique<Queen>(piece->getColor()); 
+		break;
+
+	case 'r' : 
+		board_[pos.first][pos.second] = std::make_unique<Rook>(piece->getColor()); 
+		break;
+
+	case 'n' : 
+		board_[pos.first][pos.second] = std::make_unique<Knight>(piece->getColor()); 
+		break;
+
+	case 'b' : 
+		board_[pos.first][pos.second] = std::make_unique<Bishop>(piece->getColor()); 
+		break;
+	}
 }

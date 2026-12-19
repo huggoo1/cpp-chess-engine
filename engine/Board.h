@@ -67,4 +67,5 @@ private:
 	bool isMoveAchievable(const std::pair<int,int>& to, const std::vector<std::pair<int,int>>& moves) const;
 	void updateKings(const std::pair<int,int>& from, const std::pair<int,int>& to);
 	bool simulateMove(const std::pair<int,int>& org, const std::pair<int,int>& to);
+	void handlePromotion(const std::pair<int,int>& pos);
 };
