@@ -39,7 +39,9 @@ Board::Board() {
 
 	//King
 	board_[0][4] = std::make_unique<King>(Color::Black);
+	blackKing_ = {0,4}; 
 	board_[7][4] = std::make_unique<King>(Color::White);
+	whiteKing_ = {7,4};
 
 	//Quuen
 	board_[0][3] = std::make_unique<Queen>(Color::Black);
@@ -90,7 +92,7 @@ std::pair<int,int> Board::coordToIdx(const char* coord) const {
 	return {NROW - (coord[1] - '0') , (coord[0] - 'a')};
 }
 
-bool Board::isMoveAchievable(std::pair<int,int> to, std::vector<std::pair<int,int>> moves) const {
+bool Board::isMoveAchievable(const std::pair<int,int>& to, const std::vector<std::pair<int,int>>& moves) const {
 	for (const auto& p : moves) {
 		if (p == to) return true;
 	}
@@ -128,7 +130,8 @@ bool Board::movePiece(const char* move) {
 		return false;
 	}
 
-	board_[coordEnd.first][coordEnd.second] = std::move(board_[coordIni.first][coordIni.second]);
+	if (!simulateMove(coordIni, coordEnd))
+		return false;
 
 	//CHANGE TURN
 	turn_ = (turn_ == Color::White) ? Color::Black : Color::White;
@@ -138,4 +141,85 @@ bool Board::movePiece(const char* move) {
 
 Color Board::getTurn() const {
 	return turn_;
+}
+
+void Board::updateKings(const std::pair<int,int>& from, const std::pair<int,int>& to) {
+	if (turn_ == Color::White && from == whiteKing_)
+		whiteKing_ = to;
+	else if (turn_ == Color::Black && from == blackKing_)
+		blackKing_ = to;
+}
+
+
+bool Board::isInCheck(Color c) const {
+	std::pair<int,int> kingPos = (c == Color::White)? whiteKing_ : blackKing_;
+
+	for (int i=0; i<NROW; ++i) {
+		for (int j=0; j<NCOL; ++j) {
+			const Piece* piece = board_[i][j].get();
+			if (piece && piece->getColor() != c){
+				auto moves = piece->getMoves(i,j,*this);
+				if (isMoveAchievable(kingPos, moves))
+					return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+bool Board::simulateMove(const std::pair<int,int>& org, const std::pair<int,int>& to) {
+    std::pair<int,int> prevWhiteKing = whiteKing_;
+    std::pair<int,int> prevBlackKing = blackKing_;
+
+    updateKings(org, to);
+    std::unique_ptr<Piece> captured = std::move(board_[to.first][to.second]);
+    board_[to.first][to.second] = std::move(board_[org.first][org.second]);
+
+    if (isInCheck(turn_)) {
+        board_[org.first][org.second] = std::move(board_[to.first][to.second]);
+        board_[to.first][to.second] = std::move(captured);
+        whiteKing_ = prevWhiteKing;
+        blackKing_ = prevBlackKing;
+        std::cout << "Illegal Move\n";
+        return false;
+    }
+
+    return true;
+}
+
+bool Board::hasLegalMoves(Color c) {
+
+	std::pair<int,int> prevWhiteKing = whiteKing_;
+    std::pair<int,int> prevBlackKing = blackKing_;
+
+	for (int i=0; i<NROW; ++i) {
+		for (int j=0; j<NCOL; ++j) {
+			const Piece* piece = board_[i][j].get();
+			if (!piece || piece->getColor() != c) continue;
+
+			auto moves = piece->getMoves(i,j,*this);
+
+			for (const auto& [x,y] : moves) {
+				std::pair<int,int> coord = {i,j};
+
+				if (c == Color::White && coord == whiteKing_) whiteKing_ = {x,y};
+				else if(c == Color::Black && coord == blackKing_) blackKing_ = {x,y};
+
+				std::unique_ptr<Piece> captured = std::move(board_[x][y]);
+				board_[x][y] = std::move(board_[coord.first][coord.second]);
+
+				bool isLegal = !isInCheck(c);
+
+				board_[coord.first][coord.second] = std::move(board_[x][y]);
+				board_[x][y] = std::move(captured);
+				whiteKing_ = prevWhiteKing;
+				blackKing_ = prevBlackKing;
+
+				if (isLegal) return true;
+			}
+		}
+	}
+
+	return false;
 }

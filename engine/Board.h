@@ -9,8 +9,6 @@
 constexpr int NROW = 8;
 constexpr int NCOL = 8;
 
-
-
 /*
    -----------------------------
 8  |   |   |   |   |   |   |   |
@@ -53,6 +51,8 @@ public:
 	bool isFriendCell(int x, int y, Color c) const; 
 	bool isEnemyCell(int x, int y, Color c) const;
 
+	bool isInCheck(Color c) const;
+	bool hasLegalMoves(Color c);
 
 	void printBoard() const;	
 	~Board() = default;
@@ -60,8 +60,11 @@ public:
 private:
 	std::unique_ptr<Piece> board_[NROW][NCOL];
 	Color turn_;
+	std::pair<int,int> whiteKing_;
+	std::pair<int,int> blackKing_;
 
 	std::pair<int,int> coordToIdx(const char* coord) const;
-	bool isMoveAchievable(std::pair<int,int> to, std::vector<std::pair<int,int>> moves) const;
-
+	bool isMoveAchievable(const std::pair<int,int>& to, const std::vector<std::pair<int,int>>& moves) const;
+	void updateKings(const std::pair<int,int>& from, const std::pair<int,int>& to);
+	bool simulateMove(const std::pair<int,int>& org, const std::pair<int,int>& to);
 };

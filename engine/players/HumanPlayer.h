@@ -7,5 +7,5 @@ public:
 	explicit HumanPlayer(Color c);
 	~HumanPlayer() override = default;
 
-	std::string getMove(const Board& board) const override; 		
+	std::string getMove(const Board&) const override; 		
 };
