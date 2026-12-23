@@ -1,8 +1,8 @@
 #include "Rook.h"
 #include "../Board.h"
 
-Rook::Rook(Color c) : Piece(c){
-	id_ = (c == Color::White)? 'R' : 'r';
+Rook::Rook(PieceColor c) : Piece(c){
+	id_ = (c == PieceColor::White)? 'R' : 'r';
 }
 
 

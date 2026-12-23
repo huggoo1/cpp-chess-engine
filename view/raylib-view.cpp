@@ -1,0 +1,126 @@
+#include "raylib-view.h"
+#include <iostream>
+
+RayLibView::RayLibView(int square_size) : squareSize(square_size) {
+    textures_['P'] = LoadTexture("assets/white-pawn.png");
+    textures_['R'] = LoadTexture("assets/white-rook.png");
+    textures_['N'] = LoadTexture("assets/white-knight.png");
+    textures_['B'] = LoadTexture("assets/white-bishop.png");
+    textures_['Q'] = LoadTexture("assets/white-queen.png");
+    textures_['K'] = LoadTexture("assets/white-king.png");
+
+    textures_['p'] = LoadTexture("assets/black-pawn.png");
+    textures_['r'] = LoadTexture("assets/black-rook.png");
+    textures_['n'] = LoadTexture("assets/black-knight.png");
+    textures_['b'] = LoadTexture("assets/black-bishop.png");
+    textures_['q'] = LoadTexture("assets/black-queen.png");
+    textures_['k'] = LoadTexture("assets/black-king.png");
+
+    font_ = LoadFontEx("assets/BodoniFLF-Bold.ttf", 48, nullptr, 0);
+    SetTextureFilter(font_.texture, TEXTURE_FILTER_BILINEAR);
+
+    for (auto& [k,tex] : textures_) {
+        SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
+    }
+
+    selected = {-1,-1};
+}
+
+RayLibView::~RayLibView() {
+    for (auto& [k, t] : textures_) {
+        UnloadTexture(t);
+    }
+
+    UnloadFont(font_);
+}
+void RayLibView::drawBoard(const Board& board){
+    for (int i=0; i<8; ++i) {
+        for (int j=0; j<8; ++j) {
+            Color c = ((i+j) % 2 == 0)? RAYWHITE : DARKGRAY;
+            DrawRectangle(j * squareSize, i * squareSize, squareSize, squareSize, c);
+
+            if (selected.first == i && selected.second == j) {
+                DrawRectangle(j*squareSize, i*squareSize, squareSize, squareSize, Fade(GREEN, 50.0f));
+            }
+
+            char ch = board.idAt(i,j);
+            if (ch != '\0') {
+                Texture2D tex = textures_.at(ch);
+                Rectangle src = {0.0f, 0.0f, (float)tex.width, (float)tex.height};
+                Rectangle dest = {
+                    (float)(j * squareSize),
+                    (float)(i * squareSize),
+                    (float)squareSize,
+                    (float)squareSize
+                };
+                DrawTexturePro(tex, src, dest, {0.0f, 0.0f}, 0.0f, WHITE);
+            }
+        }
+    }
+
+    if (selected.first != -1 && selected.second != -1) {
+        const Piece* piece = board.getPiece(selected.first, selected.second);
+        if (piece) {
+            auto moves = piece->getMoves(selected.first, selected.second, board);
+            for (const auto& [mi, mj] : moves) {
+                int centerX = mj * squareSize + squareSize / 2;
+                int centerY = mi * squareSize + squareSize / 2;
+                DrawCircle(centerX, centerY, 10.0f, Fade(RED, 0.7f));
+            }
+        }
+    }
+}
+
+void RayLibView::drawTurn(const char* msg) {
+    float fontSize = 40.0f;
+    float spacing = 1.0f;
+
+    Vector2 textSize = MeasureTextEx(font_, msg, fontSize, spacing);
+
+    float boardWidth = 8.0f * squareSize;
+    float boardHeight = 8.0f * squareSize;
+    float panelHeight = GetScreenHeight() - boardHeight;
+
+    Vector2 pos = {
+        (boardWidth - textSize.x) / 2.0f,
+        boardHeight + (panelHeight - textSize.y) / 2.0f
+    };
+
+    DrawTextEx(font_, msg, pos, fontSize, spacing, RAYWHITE);
+}
+
+std::string RayLibView::toCoord(int i, int j) {
+    char letter = static_cast<char>('a' + j);
+    char number = static_cast<char>('0' + (ROWS - i));
+    return {letter, number};
+}
+
+void RayLibView::handleClick(Board& board) {
+    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+        Vector2 click = GetMousePosition();
+        int i = click.y / squareSize;
+        int j = click.x / squareSize;
+
+        if (!board.inside(i,j)) return;
+
+        if (selected.first == -1 && selected.second == -1) {
+            const Piece* p = board.getPiece(i, j);
+            if (p && p->getColor() == board.getTurn()) {
+                selected = {i, j};
+            }
+        }
+
+        else {
+            if (selected == std::make_pair(i,j)) {
+                selected = {-1,-1};
+                return;
+            }
+            std::string org = toCoord(selected.first, selected.second);
+            std::string dst = toCoord(i,j);
+            std::string move = org + dst;
+            board.movePiece(move.c_str());
+
+            selected = {-1,-1};
+        }
+    }
+}

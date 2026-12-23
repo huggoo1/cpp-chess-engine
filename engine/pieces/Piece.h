@@ -1,30 +1,31 @@
 #pragma once
 
+#include <memory>
 #include <vector>
 #include <utility>
-#include "../Color.h"
-
+#include "../PieceColor.h"
 class Board;
 
 class Piece 
 {
 public:
-	Piece (Color c) : color_(c) {}
+	Piece (PieceColor c) : color_(c) {}
 	
 	virtual ~Piece() = default;
+	virtual std::unique_ptr<Piece> clone() const = 0;
 	
-	Color getColor () const {
+	PieceColor getColor () const {
 		return color_;
 	}
 	
-	Color oppositeColor() const {
-		return (color_ == Color::White)? Color::Black : Color::White; 
+	PieceColor oppositeColor() const {
+		return (color_ == PieceColor::White)? PieceColor::Black : PieceColor::White;
 	}
 	
 	virtual std::vector<std::pair<int, int>> getMoves(int row, int col, const Board& board) const = 0;
 	virtual char getId() const = 0;
 
 protected: 	
-	Color color_; 
+	PieceColor color_;
 	char id_;
 };
