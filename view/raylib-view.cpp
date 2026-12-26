@@ -19,11 +19,11 @@ RayLibView::RayLibView(int square_size) : squareSize(square_size) {
     font_ = LoadFontEx("assets/BodoniFLF-Bold.ttf", 48, nullptr, 0);
     SetTextureFilter(font_.texture, TEXTURE_FILTER_BILINEAR);
 
-    for (auto& [k,tex] : textures_) {
+    for (auto& [k, tex] : textures_) {
         SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
     }
 
-    selected = {-1,-1};
+    selected = {-1, -1};
 }
 
 RayLibView::~RayLibView() {
@@ -33,17 +33,18 @@ RayLibView::~RayLibView() {
 
     UnloadFont(font_);
 }
-void RayLibView::drawBoard(const Board& board){
-    for (int i=0; i<8; ++i) {
-        for (int j=0; j<8; ++j) {
-            Color c = ((i+j) % 2 == 0)? RAYWHITE : DARKGRAY;
+
+void RayLibView::drawBoard(const Board& board) {
+    for (int i = 0; i < 8; ++i) {
+        for (int j = 0; j < 8; ++j) {
+            Color c = ((i + j) % 2 == 0) ? RAYWHITE : DARKGRAY;
             DrawRectangle(j * squareSize, i * squareSize, squareSize, squareSize, c);
 
             if (selected.first == i && selected.second == j) {
-                DrawRectangle(j*squareSize, i*squareSize, squareSize, squareSize, Fade(GREEN, 50.0f));
+                DrawRectangle(j * squareSize, i * squareSize, squareSize, squareSize, Fade(GREEN, 0.5f));
             }
 
-            char ch = board.idAt(i,j);
+            char ch = board.idAt(i, j);
             if (ch != '\0') {
                 Texture2D tex = textures_.at(ch);
                 Rectangle src = {0.0f, 0.0f, (float)tex.width, (float)tex.height};
@@ -66,6 +67,22 @@ void RayLibView::drawBoard(const Board& board){
                 int centerX = mj * squareSize + squareSize / 2;
                 int centerY = mi * squareSize + squareSize / 2;
                 DrawCircle(centerX, centerY, 10.0f, Fade(RED, 0.7f));
+            }
+
+            if (piece->getId() == 'K' && selected.first == 7 && selected.second == 4) {
+                if (board.canCastleShort()) {
+                    DrawCircle(6 * squareSize + squareSize / 2, 7 * squareSize + squareSize / 2, 10.0f, Fade(RED, 0.7f));
+                }
+                if (board.canCastleLong()) {
+                    DrawCircle(2 * squareSize + squareSize / 2, 7 * squareSize + squareSize / 2, 10.0f, Fade(RED, 0.7f));
+                }
+            } else if (piece->getId() == 'k' && selected.first == 0 && selected.second == 4) {
+                if (board.canCastleShort()) {
+                    DrawCircle(6 * squareSize + squareSize / 2, 0 * squareSize + squareSize / 2, 10.0f, Fade(RED, 0.7f));
+                }
+                if (board.canCastleLong()) {
+                    DrawCircle(2 * squareSize + squareSize / 2, 0 * squareSize + squareSize / 2, 10.0f, Fade(RED, 0.7f));
+                }
             }
         }
     }
@@ -98,29 +115,40 @@ std::string RayLibView::toCoord(int i, int j) {
 void RayLibView::handleClick(Board& board) {
     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
         Vector2 click = GetMousePosition();
-        int i = click.y / squareSize;
-        int j = click.x / squareSize;
+        int i = static_cast<int>(click.y) / squareSize;
+        int j = static_cast<int>(click.x) / squareSize;
 
-        if (!board.inside(i,j)) return;
+        if (!board.inside(i, j)) return;
 
         if (selected.first == -1 && selected.second == -1) {
             const Piece* p = board.getPiece(i, j);
             if (p && p->getColor() == board.getTurn()) {
                 selected = {i, j};
             }
-        }
-
-        else {
-            if (selected == std::make_pair(i,j)) {
-                selected = {-1,-1};
+        } else {
+            if (selected == std::make_pair(i, j)) {
+                selected = {-1, -1};
                 return;
             }
-            std::string org = toCoord(selected.first, selected.second);
-            std::string dst = toCoord(i,j);
-            std::string move = org + dst;
-            board.movePiece(move.c_str());
 
-            selected = {-1,-1};
+            const Piece* targetPiece = board.getPiece(i, j);
+            if (targetPiece && targetPiece->getColor() == board.getTurn()) {
+                selected = {i, j};
+                return;
+            }
+
+            std::string org = toCoord(selected.first, selected.second);
+            std::string dst = toCoord(i, j);
+            std::string move = org + dst;
+
+            const Piece* selectedPiece = board.getPiece(selected.first, selected.second);
+            if (selectedPiece && (selectedPiece->getId() == 'K' || selectedPiece->getId() == 'k')) {
+                if (move == "e1g1" || move == "e8g8") move = "O-O";
+                else if (move == "e1c1" || move == "e8c8") move = "O-O-O";
+            }
+
+            board.movePiece(move.c_str());
+            selected = {-1, -1};
         }
     }
 }
