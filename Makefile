@@ -8,7 +8,7 @@ TARGET := mychess
 
 # Ajusta esta ruta a donde tengas raylib/src (con su libraylib.web.a web)
 RAYLIB_WEB_DIR := ../raylib/src
-WEB_OUT := web_build/index.html
+WEB_OUT := docs/index.html
 
 all: $(TARGET)
 
