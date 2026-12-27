@@ -12,6 +12,8 @@ public:
     ~RayLibView();
     void drawBoard(const Board& board);
     void drawTurn(const char* turn);
+    void drawLastMove(const Board& board);
+    void drawAlert(const char* alert);
     void handleClick(Board& board);
 private:
 
@@ -20,6 +22,8 @@ private:
     std::unordered_map<char, Texture2D> textures_;
     int squareSize;
     std::pair<int,int> selected;
+    std::string alertMsg_ = "";
+    float alertTimer = 0.f;
 
     Font font_;
 };

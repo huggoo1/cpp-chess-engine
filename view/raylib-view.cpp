@@ -43,7 +43,13 @@ void RayLibView::drawBoard(const Board& board) {
             if (selected.first == i && selected.second == j) {
                 DrawRectangle(j * squareSize, i * squareSize, squareSize, squareSize, Fade(GREEN, 0.5f));
             }
+        }
+    }
 
+    drawLastMove(board);
+
+    for (int i = 0; i < 8; ++i) {
+        for (int j = 0; j < 8; ++j) {
             char ch = board.idAt(i, j);
             if (ch != '\0') {
                 Texture2D tex = textures_.at(ch);
@@ -86,6 +92,11 @@ void RayLibView::drawBoard(const Board& board) {
             }
         }
     }
+
+    if (alertTimer > 0.0f && !alertMsg_.empty()) {
+        alertTimer -= GetFrameTime();
+        drawAlert(alertMsg_.c_str());
+    }
 }
 
 void RayLibView::drawTurn(const char* msg) {
@@ -94,12 +105,11 @@ void RayLibView::drawTurn(const char* msg) {
 
     Vector2 textSize = MeasureTextEx(font_, msg, fontSize, spacing);
 
-    float boardWidth = 8.0f * squareSize;
     float boardHeight = 8.0f * squareSize;
     float panelHeight = GetScreenHeight() - boardHeight;
 
     Vector2 pos = {
-        (boardWidth - textSize.x) / 2.0f,
+        50.f,
         boardHeight + (panelHeight - textSize.y) / 2.0f
     };
 
@@ -147,8 +157,63 @@ void RayLibView::handleClick(Board& board) {
                 else if (move == "e1c1" || move == "e8c8") move = "O-O-O";
             }
 
-            board.movePiece(move.c_str());
+            auto result = board.movePiece(move.c_str());
+
+            if (!result.first) {
+                alertMsg_ = result.second;
+                alertTimer = 2.0f;
+            }
+            else {
+                alertMsg_.clear();
+                alertTimer = 0.f;
+            }
+
             selected = {-1, -1};
         }
     }
+}
+
+void RayLibView::drawLastMove(const Board& board) {
+    std::string last_move = board.getLastMove();
+    if (last_move.empty()) return;
+
+    if (last_move == "O-O") {
+        int row = (board.getTurn() == PieceColor::White) ? 0 : 7;
+        DrawRectangle(4 * squareSize, row * squareSize, squareSize, squareSize, Fade(YELLOW, 0.5f));
+        DrawRectangle(6 * squareSize, row * squareSize, squareSize, squareSize, Fade(YELLOW, 0.5f));
+        return;
+    }
+
+    if (last_move == "O-O-O") {
+        int row = (board.getTurn() == PieceColor::White) ? 0 : 7;
+        DrawRectangle(4 * squareSize, row * squareSize, squareSize, squareSize, Fade(YELLOW, 0.5f));
+        DrawRectangle(2 * squareSize, row * squareSize, squareSize, squareSize, Fade(YELLOW, 0.5f));
+        return;
+    }
+
+    if (last_move.size() != 4) return;
+
+    auto org = board.coordToIdx(&last_move[0]);
+    auto dst = board.coordToIdx(&last_move[2]);
+
+    DrawRectangle(org.second * squareSize, org.first * squareSize, squareSize, squareSize, Fade(YELLOW, 0.5f));
+    DrawRectangle(dst.second * squareSize, dst.first * squareSize, squareSize, squareSize, Fade(YELLOW, 0.5f));
+}
+
+void RayLibView::drawAlert(const char* alert) {
+    float fontSize = 30.0f;
+    float spacing = 1.0f;
+
+    Vector2 textSize = MeasureTextEx(font_, alert, fontSize, spacing);
+
+    float boardWidth = 8.0f * squareSize;
+    float boardHeight = 8.0f * squareSize;
+    float panelHeight = GetScreenHeight() - boardHeight;
+
+    Vector2 pos = {
+        boardWidth - textSize.x - 20.0f,
+        boardHeight + (panelHeight - textSize.y) / 2.0f
+    };
+
+    DrawTextEx(font_, alert, pos, fontSize, spacing, RED);
 }

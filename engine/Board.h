@@ -33,6 +33,7 @@ struct UndoState {
 	bool prevCastleBlackLong = true;
 	std::pair<int, int> prevEnPassantTarget{-1, -1};
 	int prevHalfMoveClock = 0;
+	std::string last_move = "";
 
 	std::string fenKeyAdded;
 };
@@ -44,7 +45,8 @@ public:
 	Board(const Board& other);
 	Board& operator=(const Board& other);
 
-	bool movePiece(const char* move);
+	std::pair<int, int> coordToIdx(const char* coord) const;
+	std::pair<bool,std::string> movePiece(const char* move);
 	PieceColor getTurn() const;
 
 	bool inside(int x, int y) const;
@@ -78,6 +80,7 @@ public:
 	std::string getFENKey() const;
 
 	int getValPiece(char ch) const;
+	std::string getLastMove() const;
 
 	const char* turnToText() const;
 
@@ -89,6 +92,7 @@ private:
 	std::unordered_map<std::string, int> repeticions_;
 	std::pair<int, int> whiteKing_;
 	std::pair<int, int> blackKing_;
+	std::string last_move_;
 	bool castleWhiteShort_ = true; // O-O
 	bool castleWhiteLong_  = true; // O-O-O
 	bool castleBlackShort_ = true; // O-O
@@ -96,7 +100,6 @@ private:
 	std::pair<int, int> enPassantTarget_;
 	int halfMoveClock_;
 
-	std::pair<int, int> coordToIdx(const char* coord) const;
 	std::string coordToText(int i, int j) const;
 	bool isMoveAchievable(const std::pair<int, int>& to, const std::vector<std::pair<int, int>>& moves) const;
 	void updateKings(const std::pair<int, int>& from, const std::pair<int, int>& to);

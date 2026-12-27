@@ -22,7 +22,7 @@ run: $(TARGET)
 	./$(TARGET)
 
 web:
-	mkdir -p web_build
+	mkdir -p docs
 	em++ -std=c++20 -O3 -DPLATFORM_WEB \
 		$(SRCS) \
 		-I$(RAYLIB_WEB_DIR) \

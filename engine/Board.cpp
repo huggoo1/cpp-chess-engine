@@ -17,6 +17,7 @@ Board::Board() {
 	castleBlackShort_ = true;
 	castleBlackLong_ = true;
 	halfMoveClock_ = 0;
+	last_move_ = "";
 
 	enPassantTarget_ = {-1, -1};
 
@@ -61,7 +62,8 @@ Board::Board(const Board& other)
       castleBlackShort_(other.castleBlackShort_),
       castleBlackLong_(other.castleBlackLong_),
       enPassantTarget_(other.enPassantTarget_),
-      halfMoveClock_(other.halfMoveClock_) {
+      halfMoveClock_(other.halfMoveClock_),
+      last_move_(other.last_move_) {
     for (int i = 0; i < NROW; ++i) {
         for (int j = 0; j < NCOL; ++j) {
             if (other.board_[i][j]) {
@@ -86,6 +88,7 @@ Board& Board::operator=(const Board& other) {
     blackKing_ = other.blackKing_;
     repeticions_ = other.repeticions_;
     halfMoveClock_ = other.halfMoveClock_;
+    last_move_ = other.last_move_;
 
     for (int i = 0; i < NROW; ++i) {
         for (int j = 0; j < NCOL; ++j) {
@@ -250,63 +253,33 @@ bool Board::isMoveAchievable(const std::pair<int, int>& to, const std::vector<st
 	return false;
 }
 
-bool Board::movePiece(const char* move) {
+std::pair<bool, std::string> Board::movePiece(const char* move) {
 	if (!move) {
 		std::cout << "Is not a move\n";
-		return false;
+		return {false,"Is not a move\n"};
 	}
-
-	int row = (turn_ == PieceColor::White) ? 7 : 0;
 
 	if (std::strcmp(move, "O-O") == 0) {
 		if (!canCastleShort()) {
 			std::cout << "Cannot castle short\n";
-			return false;
+			return {false,"Cannot castle short\n"};
 		}
-		board_[row][6] = std::move(board_[row][4]);
-		board_[row][5] = std::move(board_[row][7]);
-
-		if (turn_ == PieceColor::White) {
-			whiteKing_ = {row, 6};
-			castleWhiteShort_ = castleWhiteLong_ = false;
-		} else {
-			blackKing_ = {row, 6};
-			castleBlackShort_ = castleBlackLong_ = false;
-		}
-
-		enPassantTarget_ = {-1, -1};
-		halfMoveClock_++; // Ni peón ni captura
-		turn_ = (turn_ == PieceColor::White) ? PieceColor::Black : PieceColor::White;
-		repeticions_[getFENKey()]++;
-		return true;
+		makeMove(move);
+		return {true,""};
 	}
 
 	if (std::strcmp(move, "O-O-O") == 0) {
 		if (!canCastleLong()) {
 			std::cout << "Cannot castle long\n";
-			return false;
+			return {false,"Cannot castle long\n"};
 		}
-		board_[row][2] = std::move(board_[row][4]);
-		board_[row][3] = std::move(board_[row][0]);
-
-		if (turn_ == PieceColor::White) {
-			whiteKing_ = {row, 2};
-			castleWhiteShort_ = castleWhiteLong_ = false;
-		} else {
-			blackKing_ = {row, 2};
-			castleBlackShort_ = castleBlackLong_ = false;
-		}
-
-		enPassantTarget_ = {-1, -1};
-		halfMoveClock_++; // Ni peón ni captura
-		turn_ = (turn_ == PieceColor::White) ? PieceColor::Black : PieceColor::White;
-		repeticions_[getFENKey()]++;
-		return true;
+		makeMove(move);
+		return {true,""};
 	}
 
 	if (std::strlen(move) != 4) {
 		std::cout << "Is not a move\n";
-		return false;
+		return {false,"Is not a move\n"};
 	}
 
 	std::pair<int, int> coordIni = coordToIdx(move);
@@ -314,58 +287,35 @@ bool Board::movePiece(const char* move) {
 
 	if (!inside(coordIni.first, coordIni.second) || !inside(coordEnd.first, coordEnd.second)) {
 		std::cout << "Out of the board\n";
-		return false;
+		return {false,"Out of the board\n"};
 	}
 
 	Piece* piece = board_[coordIni.first][coordIni.second].get();
 	if (!piece) {
 		std::cout << "There is not a piece\n";
-		return false;
+		return {false,"There is not a piece\n"};
 	}
 
 	if (piece->getColor() != turn_) {
 		std::cout << "Not your piece\n";
-		return false;
+		return {false,"Not your piece\n"};
 	}
 
 	auto moves = piece->getMoves(coordIni.first, coordIni.second, *this);
 	if (!isMoveAchievable(coordEnd, moves)) {
 		std::cout << "You can not achieve that position\n";
-		return false;
+		return {false,"You can not achieve that position\n"};
 	}
 
-	// Guardar antes de simularMove si es peón o captura (incluyendo al paso)
-	bool isPawnMove = (piece->getId() == 'P' || piece->getId() == 'p');
-	bool isCapture = (board_[coordEnd.first][coordEnd.second] != nullptr)
-	                 || (isPawnMove && coordEnd == enPassantTarget_);
-
-	if (!simulateMove(coordIni, coordEnd))
-		return false;
-
-	// Actualizar reloj de los 50 movimientos
-	if (isPawnMove || isCapture) {
-		halfMoveClock_ = 0;
-	} else {
-		halfMoveClock_++;
+	// Ejecutamos el movimiento y comprobamos si nos dejamos en jaque
+	UndoState undo = makeMove(move);
+	if (isInCheck(undo.prevTurn)) {
+		unmakeMove(undo);
+		std::cout << "Illegal Move\n";
+		return {false,"Illegal Move\n"};
 	}
 
-	if (isPawnMove && std::abs(coordEnd.first - coordIni.first) == 2) {
-		enPassantTarget_ = {(coordIni.first + coordEnd.first) / 2, coordIni.second};
-	} else {
-		enPassantTarget_ = {-1, -1};
-	}
-
-	if (coordIni == std::make_pair(7, 4)) castleWhiteShort_ = castleWhiteLong_ = false;
-	if (coordIni == std::make_pair(0, 4)) castleBlackShort_ = castleBlackLong_ = false;
-	if (coordIni == std::make_pair(7, 7) || coordEnd == std::make_pair(7, 7)) castleWhiteShort_ = false;
-	if (coordIni == std::make_pair(7, 0) || coordEnd == std::make_pair(7, 0)) castleWhiteLong_ = false;
-	if (coordIni == std::make_pair(0, 7) || coordEnd == std::make_pair(0, 7)) castleBlackShort_ = false;
-	if (coordIni == std::make_pair(0, 0) || coordEnd == std::make_pair(0, 0)) castleBlackLong_ = false;
-
-	handlePromotion(coordEnd, 'q');
-	turn_ = (turn_ == PieceColor::White) ? PieceColor::Black : PieceColor::White;
-	repeticions_[getFENKey()]++;
-	return true;
+	return {true,""};
 }
 
 PieceColor Board::getTurn() const {
@@ -603,6 +553,7 @@ UndoState Board::makeMove(const char* move) {
 	undo.prevCastleBlackLong = castleBlackLong_;
 	undo.prevEnPassantTarget = enPassantTarget_;
 	undo.prevHalfMoveClock = halfMoveClock_;
+	undo.last_move = last_move_;
 
 	int row = (turn_ == PieceColor::White) ? 7 : 0;
 
@@ -627,6 +578,7 @@ UndoState Board::makeMove(const char* move) {
 		turn_ = (turn_ == PieceColor::White) ? PieceColor::Black : PieceColor::White;
 		undo.fenKeyAdded = getFENKey();
 		repeticions_[undo.fenKeyAdded]++;
+		last_move_ = move;
 		return undo;
 	}
 
@@ -651,6 +603,7 @@ UndoState Board::makeMove(const char* move) {
 		turn_ = (turn_ == PieceColor::White) ? PieceColor::Black : PieceColor::White;
 		undo.fenKeyAdded = getFENKey();
 		repeticions_[undo.fenKeyAdded]++;
+		last_move_ = move;
 		return undo;
 	}
 
@@ -707,6 +660,7 @@ UndoState Board::makeMove(const char* move) {
 	turn_ = (turn_ == PieceColor::White) ? PieceColor::Black : PieceColor::White;
 	undo.fenKeyAdded = getFENKey();
 	repeticions_[undo.fenKeyAdded]++;
+	last_move_ = move? move : "";
 	return undo;
 }
 
@@ -730,6 +684,7 @@ void Board::unmakeMove(UndoState& undo) {
 	castleBlackLong_ = undo.prevCastleBlackLong;
 	enPassantTarget_ = undo.prevEnPassantTarget;
 	halfMoveClock_ = undo.prevHalfMoveClock;
+	last_move_ = undo.last_move;
 
 	int row = (turn_ == PieceColor::White) ? 7 : 0;
 
@@ -757,4 +712,8 @@ void Board::unmakeMove(UndoState& undo) {
 	} else {
 		board_[undo.to.first][undo.to.second] = std::move(undo.capturedPiece);
 	}
+}
+
+std::string Board::getLastMove() const {
+	return last_move_;
 }
