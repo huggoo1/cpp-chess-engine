@@ -7,6 +7,7 @@
 #include <vector>
 #include "pieces/Piece.h"
 #include "PieceColor.h"
+#include <random>
 
 constexpr int NCOL = 8;
 constexpr int NROW = 8;
@@ -36,6 +37,37 @@ struct UndoState {
 	std::string last_move = "";
 
 	std::string fenKeyAdded;
+	uint64_t prevHash = 0;
+};
+
+
+struct Zobrist {
+	static uint64_t piece_keys[12][64];
+    static uint64_t side_key;
+    static uint64_t castling_keys[16];
+    static uint64_t en_passant_keys[8];
+
+    static void init() {
+    	std::mt19937_64 rng(0x9E3779B97F4A7C15ULL);
+    	std::uniform_int_distribution<uint64_t> dist;
+
+    	for (int piece = 0; piece < 12; ++piece) {
+            for (int sq = 0; sq < 64; ++sq) {
+                piece_keys[piece][sq] = dist(rng);
+            }
+        }
+
+        side_key = dist(rng);
+
+        for (int i = 0; i < 16; ++i) {
+            castling_keys[i] = dist(rng);
+        }
+
+        for (int file = 0; file < 8; ++file) {
+            en_passant_keys[file] = dist(rng);
+        }
+    }
+
 };
 
 class Board
@@ -83,6 +115,7 @@ public:
 	std::string getLastMove() const;
 
 	const char* turnToText() const;
+	uint64_t getHash() const { return currentHash; }
 
 	~Board() = default;
 
@@ -100,9 +133,15 @@ private:
 	std::pair<int, int> enPassantTarget_;
 	int halfMoveClock_;
 
+	uint64_t currentHash;
+
 	std::string coordToText(int i, int j) const;
 	bool isMoveAchievable(const std::pair<int, int>& to, const std::vector<std::pair<int, int>>& moves) const;
 	void updateKings(const std::pair<int, int>& from, const std::pair<int, int>& to);
 	bool simulateMove(const std::pair<int, int>& org, const std::pair<int, int>& to);
 	void handlePromotion(const std::pair<int, int>& pos, char promoPiece = 'q');
+
+	uint64_t computeIniHash();
+	int getCastlingRightsMask() const;
+
 };

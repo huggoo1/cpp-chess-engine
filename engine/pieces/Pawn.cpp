@@ -4,6 +4,7 @@
 Pawn::Pawn(PieceColor c) : Piece(c) {
 	dir_ = (c == PieceColor::White) ? -1 : 1;
 	id_ = (color_ == PieceColor::White) ? 'P' : 'p';
+	base = 1;
 }
 
 std::vector<std::pair<int, int>> Pawn::getMoves(int row, int col, const Board& board) const {

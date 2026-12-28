@@ -1,42 +1,63 @@
-CXX := g++
+CXX      := g++
 CXXFLAGS := -std=c++20 -Wall -Wextra -O3 -march=native
-LDLIBS := -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+LDLIBS   := -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 
-SRCS := $(wildcard *.cpp) $(wildcard engine/*.cpp) $(wildcard engine/pieces/*.cpp) $(wildcard players/*.cpp) $(wildcard view/*.cpp)
-OBJS := $(SRCS:.cpp=.o)
-TARGET := mychess
+# Directorios
+BUILD_DIR := build/desktop
+WEB_DIR   := docs
+TARGET    := $(BUILD_DIR)/mychess
 
-# Ajusta esta ruta a donde tengas raylib/src (con su libraylib.web.a web)
+# Fuentes (incluye tus subcarpetas)
+SRCS := $(wildcard *.cpp) \
+        $(wildcard engine/*.cpp) \
+        $(wildcard engine/pieces/*.cpp) \
+        $(wildcard players/*.cpp) \
+        $(wildcard view/*.cpp)
+
+# Los .o y .d se generan dentro de build/desktop respetando la estructura de carpetas
+OBJS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SRCS))
+DEPS := $(OBJS:.o=.d)
+
+# Configuración Web (Emscripten / GitHub Pages)
+EMXX           := em++
 RAYLIB_WEB_DIR := ../raylib/src
-WEB_OUT := docs/index.html
+WEB_OUT        := $(WEB_DIR)/index.html
+WEB_FLAGS      := -std=c++20 -O3 -DPLATFORM_WEB \
+                  -I$(RAYLIB_WEB_DIR) \
+                  -s USE_GLFW=3 \
+                  -s ASYNCIFY \
+                  -s ALLOW_MEMORY_GROWTH=1 \
+                  -s INITIAL_MEMORY=67108864 \
+                  --preload-file assets
+
+.PHONY: all run web clean clean-web clean-all
 
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
+	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDLIBS)
 
-%.o: %.cpp
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+# Compila cada .cpp en build/desktop/.../*.o y genera dependencias (.d)
+$(BUILD_DIR)/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 run: $(TARGET)
 	./$(TARGET)
 
+# Compilación para GitHub Pages (salida en docs/)
 web:
-	mkdir -p docs
-	em++ -std=c++20 -O3 -DPLATFORM_WEB \
-		$(SRCS) \
-		-I$(RAYLIB_WEB_DIR) \
-		$(RAYLIB_WEB_DIR)/libraylib.web.a \
-		-s USE_GLFW=3 \
-		-s ASYNCIFY \
-		-s ALLOW_MEMORY_GROWTH=1 \
-		--preload-file assets \
-		-o $(WEB_OUT)
+	@mkdir -p $(WEB_DIR)
+	$(EMXX) $(WEB_FLAGS) $(SRCS) $(RAYLIB_WEB_DIR)/libraylib.web.a -o $(WEB_OUT)
 
 clean:
-	rm -f $(OBJS) $(TARGET)
+	rm -rf build
 
 clean-web:
-	rm -rf web_build
+	rm -rf $(WEB_DIR)
 
-.PHONY: all run web clean clean-web
+clean-all: clean clean-web
+
+# Incluye las dependencias de los .h para recompilar solo lo necesario
+-include $(DEPS)

@@ -14,9 +14,13 @@ public:
 	char getId() const override;
 
 	std::unique_ptr<Piece> clone() const override {
-    return std::make_unique<Queen>(*this);
-}
+	    return std::make_unique<Queen>(*this);
+	}
 
+	uint8_t getZobristId() const override {
+		return (color_ == PieceColor::White)? base+6 : base;
+	}
 private:
 	char id_;
+	uint8_t base;
 };

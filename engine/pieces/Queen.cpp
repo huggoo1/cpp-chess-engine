@@ -3,6 +3,7 @@
 
 Queen::Queen(PieceColor c) : Piece(c){
 	id_ = (c == PieceColor::White)? 'Q' : 'q';
+	base = 5;
 }
 
 

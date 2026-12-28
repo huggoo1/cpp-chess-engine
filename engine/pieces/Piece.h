@@ -24,6 +24,7 @@ public:
 	
 	virtual std::vector<std::pair<int, int>> getMoves(int row, int col, const Board& board) const = 0;
 	virtual char getId() const = 0;
+	virtual uint8_t getZobristId() const = 0;
 
 protected: 	
 	PieceColor color_;

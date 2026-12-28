@@ -3,6 +3,7 @@
 
 King::King(PieceColor c) : Piece(c){
 	id_ = (c == PieceColor::White)? 'K' : 'k';
+	base = 6;
 }
 
 

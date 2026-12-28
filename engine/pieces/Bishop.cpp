@@ -3,6 +3,7 @@
 
 Bishop::Bishop(PieceColor c) : Piece(c){
 	id_ = (c == PieceColor::White)? 'B' : 'b';
+	base = 3;
 }
 
 

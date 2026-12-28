@@ -3,6 +3,7 @@
 
 Rook::Rook(PieceColor c) : Piece(c){
 	id_ = (c == PieceColor::White)? 'R' : 'r';
+	base = 4;
 }
 
 

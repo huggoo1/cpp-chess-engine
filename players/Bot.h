@@ -1,20 +1,20 @@
 #pragma once
 #include <string>
 #include <algorithm>
-#include <unordered_map>
 #include "../engine/Board.h"
 
 constexpr int MATE = 1e8;
 constexpr int STALEMTATE = 0;
 constexpr int INF = 1e9;
-constexpr int DEPTH = 5;
+constexpr int DEPTH = 6;
 
 
-enum class TTFlag {UPPERBOUND, LOWERBOUND, EXACT};
+enum class TTFlag : uint8_t {NONE=0, UPPERBOUND, LOWERBOUND, EXACT};
 struct TTEntry{
-    int score;
-    int depth;
-    TTFlag flag;
+    uint64_t key = 0;
+    int score = 0;
+    int16_t depth = -1;
+    TTFlag flag = TTFlag::NONE;
 };
 
 class Bot {
@@ -25,9 +25,12 @@ private:
     int getPieceSquareValue(char pieceId, int row, int col) const;
     void orderMoves(const Board& board, std::vector<std::string>& moves) const;
 
-    mutable std::unordered_map<std::string, TTEntry> tt_;
+    static constexpr size_t TT_SIZE = 1 << 20; // 1.048.576 entradas (~16 MB)
+    static constexpr uint64_t TT_MASK = TT_SIZE - 1;
+    mutable std::vector<TTEntry> tt_;
 
 public:
     std::string getMove(Board& board) const;
+    Bot() : tt_(TT_SIZE){}
 
 };

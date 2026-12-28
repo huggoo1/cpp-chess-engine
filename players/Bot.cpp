@@ -81,9 +81,6 @@ int Bot::getPieceSquareValue(char pieceId, int row, int col) const {
 }
 
 std::string Bot::getMove(Board& board) const {
-
-    tt_.clear();
-
     bool isMaximizing = board.getTurn() == PieceColor::White;
     auto allMoves = board.getAllLegalMoves();
 
@@ -162,21 +159,21 @@ int Bot::minimax(Board& board, int depth, int alpha, int beta, bool isMaximizing
 
     int alphaOrg = alpha;
     int betaOrg = beta;
-    std::string key = board.getFENKey();
 
-    auto it = tt_.find(key);
+    uint64_t hash = board.getHash();
+    size_t it = hash & TT_MASK;
 
-    if(it != tt_.end() && it->second.depth >= depth){
-        const TTEntry& entry = it->second;
-        if (entry.flag == TTFlag::EXACT) {
-            return entry.score;
-        } else if (entry.flag == TTFlag::LOWERBOUND) {
-            alpha = std::max(alpha, entry.score);
-        } else if (entry.flag == TTFlag::UPPERBOUND) {
-            beta = std::min(beta, entry.score);
+    if(tt_[it].key == hash && tt_[it].flag != TTFlag::NONE && tt_[it].depth >= depth){
+        const auto ref = &tt_[it];
+        if (ref->flag == TTFlag::EXACT) {
+            return ref->score;
+        } else if (ref->flag == TTFlag::LOWERBOUND) {
+            alpha = std::max(alpha, ref->score);
+        } else if (ref->flag == TTFlag::UPPERBOUND) {
+            beta = std::min(beta, ref->score);
         }
         if (alpha >= beta) {
-            return entry.score;
+            return ref->score;
         }
     }
 
@@ -221,7 +218,7 @@ int Bot::minimax(Board& board, int depth, int alpha, int beta, bool isMaximizing
     } else {
         flag = TTFlag::EXACT;
     }
-    tt_[key] = {depth, bestScore, flag};
+    tt_[it] = {hash, bestScore, static_cast<int16_t>(depth), flag};
 
     return bestScore;
 
