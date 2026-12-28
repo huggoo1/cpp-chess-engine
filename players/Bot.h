@@ -7,7 +7,7 @@
 constexpr int MATE = 1e8;
 constexpr int STALEMTATE = 0;
 constexpr int INF = 1e9;
-constexpr int DEPTH = 6;
+constexpr int DEPTH = 5;
 
 
 enum class TTFlag {UPPERBOUND, LOWERBOUND, EXACT};
