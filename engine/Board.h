@@ -122,7 +122,7 @@ public:
 private:
 	std::unique_ptr<Piece> board_[NROW][NCOL];
 	PieceColor turn_;
-	std::unordered_map<std::string, int> repeticions_;
+	std::vector<uint64_t> hashHistory_;
 	std::pair<int, int> whiteKing_;
 	std::pair<int, int> blackKing_;
 	std::string last_move_;

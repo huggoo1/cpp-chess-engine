@@ -54,15 +54,16 @@ Board::Board() {
 	board_[0][3] = std::make_unique<Queen>(PieceColor::Black);
 	board_[7][3] = std::make_unique<Queen>(PieceColor::White);
 
-	repeticions_[getFENKey()]++;
-
 	Zobrist::init();
 	currentHash = computeIniHash();
+
+	hashHistory_.reserve(256);
+	hashHistory_.push_back(currentHash);
 }
 
 Board::Board(const Board& other)
     : turn_(other.turn_),
-      repeticions_(other.repeticions_),
+      hashHistory_(other.hashHistory_),
       whiteKing_(other.whiteKing_),
       blackKing_(other.blackKing_),
       last_move_(other.last_move_),
@@ -95,7 +96,7 @@ Board& Board::operator=(const Board& other) {
     enPassantTarget_ = other.enPassantTarget_;
     whiteKing_ = other.whiteKing_;
     blackKing_ = other.blackKing_;
-    repeticions_ = other.repeticions_;
+    hashHistory_ = other.hashHistory_;
     halfMoveClock_ = other.halfMoveClock_;
     last_move_ = other.last_move_;
     currentHash = other.currentHash;
@@ -572,11 +573,14 @@ std::vector<std::string> Board::getAllLegalMoves() {
 
 
 bool Board::threeRepeats() const {
-	for (const auto& [k, v] : repeticions_) {
-		if (v >= 3) return true;
-	}
-
-	return false;
+    int count = 0;
+    int limit = std::min(static_cast<int>(hashHistory_.size()), halfMoveClock_ + 1);
+    for (int i = 1; i <= limit; ++i) {
+        if (hashHistory_[hashHistory_.size() - i] == currentHash) {
+            if (++count >= 3) return true;
+        }
+    }
+    return false;
 }
 
 int Board::getValPiece(char ch) const{
@@ -603,12 +607,10 @@ UndoState Board::makeMove(const char* move) {
 	undo.prevHalfMoveClock = halfMoveClock_;
 	undo.last_move = last_move_;
 
-	// 1. Apagar el en passant anterior (si estaba activo)
 	if (enPassantTarget_.first != -1) {
 		currentHash ^= Zobrist::en_passant_keys[enPassantTarget_.second];
 	}
 
-	// 2. Apagar los derechos de enroque anteriores
 	currentHash ^= Zobrist::castling_keys[getCastlingRightsMask()];
 
 	int row = (turn_ == PieceColor::White) ? 7 : 0;
@@ -618,7 +620,6 @@ UndoState Board::makeMove(const char* move) {
 		undo.from = {row, 4};
 		undo.to = {row, 6};
 
-		// Actualizar Zobrist de Rey y Torre
 		uint8_t kingId = board_[row][4]->getZobristId();
 		uint8_t rookId = board_[row][7]->getZobristId();
 		currentHash ^= Zobrist::piece_keys[kingId][row * 8 + 4];
@@ -641,12 +642,10 @@ UndoState Board::makeMove(const char* move) {
 		halfMoveClock_++;
 		turn_ = (turn_ == PieceColor::White) ? PieceColor::Black : PieceColor::White;
 
-		// Encender nuevos derechos de enroque y cambiar turno
 		currentHash ^= Zobrist::castling_keys[getCastlingRightsMask()];
 		currentHash ^= Zobrist::side_key;
 
-		undo.fenKeyAdded = getFENKey();
-		repeticions_[undo.fenKeyAdded]++;
+		hashHistory_.push_back(currentHash);
 		last_move_ = move;
 		return undo;
 	}
@@ -683,8 +682,7 @@ UndoState Board::makeMove(const char* move) {
 		currentHash ^= Zobrist::castling_keys[getCastlingRightsMask()];
 		currentHash ^= Zobrist::side_key;
 
-		undo.fenKeyAdded = getFENKey();
-		repeticions_[undo.fenKeyAdded]++;
+		hashHistory_.push_back(currentHash);
 		last_move_ = move;
 		return undo;
 	}
@@ -763,23 +761,13 @@ UndoState Board::makeMove(const char* move) {
 	currentHash ^= Zobrist::side_key;
 
 	turn_ = (turn_ == PieceColor::White) ? PieceColor::Black : PieceColor::White;
-	undo.fenKeyAdded = getFENKey();
-	repeticions_[undo.fenKeyAdded]++;
+	hashHistory_.push_back(currentHash);
 	last_move_ = move ? move : "";
 	return undo;
 }
 
 void Board::unmakeMove(UndoState& undo) {
-	if (!undo.fenKeyAdded.empty()) {
-		auto it = repeticions_.find(undo.fenKeyAdded);
-		if (it != repeticions_.end()) {
-			it->second--;
-			if (it->second <= 0) {
-				repeticions_.erase(it);
-			}
-		}
-	}
-
+	hashHistory_.pop_back();
 	turn_ = undo.prevTurn;
 	whiteKing_ = undo.prevWhiteKing;
 	blackKing_ = undo.prevBlackKing;

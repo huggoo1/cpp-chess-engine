@@ -1,4 +1,5 @@
 #include "Bot.h"
+#include <cstring>
 
 namespace {
 constexpr int PAWN_PST[8][8] = {
@@ -86,44 +87,43 @@ std::string Bot::getMove(Board& board) const {
 
     if (allMoves.empty()) return "";
 
-    orderMoves(board, allMoves);
-
     std::string best_move = allMoves[0];
-    int best_score = (isMaximizing)? -INF : INF;
 
-    int alpha = -INF;
-    int beta = INF;
+    for (int currdepth = 1; currdepth <= DEPTH; ++currdepth) {
+        int alpha = -INF;
+        int beta = INF;
+        int best_score = isMaximizing ? -INF : INF;
+        std::string curr_best = allMoves[0];
 
-    if (isMaximizing){
-        for (const auto& s : allMoves) {
-            const char* m = s.c_str();
+        orderMoves(board, allMoves, best_move.c_str());
 
-            UndoState undo = board.makeMove(m);
-            int score = minimax(board, DEPTH-1, alpha, beta, !isMaximizing);
-            board.unmakeMove(undo);
+        if (isMaximizing) {
+            for (const auto& s : allMoves) {
+                UndoState undo = board.makeMove(s.c_str());
+                int score = minimax(board, currdepth - 1, alpha, beta, false);
+                board.unmakeMove(undo);
 
-            if (score > best_score) {
-                alpha = std::max(alpha, score);
-                best_score = score;
-                best_move = s;
+                if (score > best_score) {
+                    best_score = score;
+                    curr_best = s;
+                }
+                alpha = std::max(alpha, best_score);
+            }
+        } else {
+            for (const auto& s : allMoves) {
+                UndoState undo = board.makeMove(s.c_str());
+                int score = minimax(board, currdepth - 1, alpha, beta, true);
+                board.unmakeMove(undo);
+
+                if (score < best_score) {
+                    best_score = score;
+                    curr_best = s;
+                }
+                beta = std::min(beta, best_score);
             }
         }
-    }
 
-    else {
-        for (const auto& s : allMoves) {
-            const char* m = s.c_str();
-
-            UndoState undo = board.makeMove(m);
-            int score = minimax(board, DEPTH-1, alpha, beta, !isMaximizing);
-            board.unmakeMove(undo);
-
-            if (score < best_score) {
-                beta = std::min(beta, score);
-                best_score = score;
-                best_move = s;
-            }
-        }
+        best_move = curr_best;
     }
 
     return best_move;
@@ -156,24 +156,27 @@ int Bot::evaluate(const Board& board) const {
 int Bot::minimax(Board& board, int depth, int alpha, int beta, bool isMaximizing) const {
     if (board.isFiftyMoveDraw() || board.threeRepeats()) return 0;
 
-
     int alphaOrg = alpha;
     int betaOrg = beta;
 
     uint64_t hash = board.getHash();
     size_t it = hash & TT_MASK;
+    const char* ttMove = nullptr;
+    if (tt_[it].key == hash && tt_[it].flag != TTFlag::NONE) {
+        const TTEntry* ref = &tt_[it];
 
-    if(tt_[it].key == hash && tt_[it].flag != TTFlag::NONE && tt_[it].depth >= depth){
-        const auto ref = &tt_[it];
-        if (ref->flag == TTFlag::EXACT) {
-            return ref->score;
-        } else if (ref->flag == TTFlag::LOWERBOUND) {
-            alpha = std::max(alpha, ref->score);
-        } else if (ref->flag == TTFlag::UPPERBOUND) {
-            beta = std::min(beta, ref->score);
+        if (ref->move[0] != '\0') {
+            ttMove = ref->move;
         }
-        if (alpha >= beta) {
-            return ref->score;
+
+        if (ref->depth >= depth) {
+            if (ref->flag == TTFlag::EXACT) {
+                return ref->score;
+            } else if (ref->flag == TTFlag::LOWERBOUND && ref->score >= beta) {
+                return ref->score;
+            } else if (ref->flag == TTFlag::UPPERBOUND && ref->score <= alpha) {
+                return ref->score;
+            }
         }
     }
 
@@ -181,30 +184,39 @@ int Bot::minimax(Board& board, int depth, int alpha, int beta, bool isMaximizing
 
     auto allMoves = board.getAllLegalMoves();
     if (allMoves.empty()) {
-        if (board.isInCheck(board.getTurn())) return (isMaximizing)? -MATE - depth : MATE + depth;
-        else return STALEMTATE;
+        if (board.isInCheck(board.getTurn())) return isMaximizing ? -MATE - depth : MATE + depth;
+        return STALEMTATE;
     }
 
-    orderMoves(board, allMoves);
-
-    int bestScore = (isMaximizing)? -INF : INF;
+    orderMoves(board, allMoves, ttMove);
+    int bestScore = isMaximizing ? -INF : INF;
+    std::string bestMove = allMoves[0];
 
     if (isMaximizing) {
-        for (const std::string& s: allMoves) {
-            const char* m = s.c_str();
-            UndoState undo = board.makeMove(m);
-            bestScore = std::max(bestScore, minimax(board, depth-1, alpha, beta, !isMaximizing));
+        for (const std::string& s : allMoves) {
+            UndoState undo = board.makeMove(s.c_str());
+            int score = minimax(board, depth - 1, alpha, beta, false);
             board.unmakeMove(undo);
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestMove = s;
+            }
+
             alpha = std::max(bestScore, alpha);
             if (alpha >= beta) break;
         }
-    }
-    else {
-        for (const std::string& s: allMoves) {
-            const char* m = s.c_str();
-            UndoState undo = board.makeMove(m);
-            bestScore = std::min(bestScore, minimax(board, depth-1, alpha, beta, !isMaximizing));
+    } else {
+        for (const std::string& s : allMoves) {
+            UndoState undo = board.makeMove(s.c_str());
+            int score = minimax(board, depth - 1, alpha, beta, true);
             board.unmakeMove(undo);
+
+            if (score < bestScore) {
+                bestScore = score;
+                bestMove = s;
+            }
+
             beta = std::min(beta, bestScore);
             if (beta <= alpha) break;
         }
@@ -218,14 +230,17 @@ int Bot::minimax(Board& board, int depth, int alpha, int beta, bool isMaximizing
     } else {
         flag = TTFlag::EXACT;
     }
-    tt_[it] = {hash, bestScore, static_cast<int16_t>(depth), flag};
 
+    TTEntry entry{hash, bestScore, static_cast<int16_t>(depth), flag, ""};
+    std::strncpy(entry.move, bestMove.c_str(), sizeof(entry.move) - 1);
+    entry.move[sizeof(entry.move) - 1] = '\0';
+    tt_[it] = entry;
     return bestScore;
-
 }
 
-void Bot::orderMoves(const Board& board, std::vector<std::string>& moves) const {
+void Bot::orderMoves(const Board& board, std::vector<std::string>& moves, const char* ttMove) const {
     auto scoreMove = [&](const std::string& move) -> int {
+        if (ttMove && move == ttMove) return 1000000;
         if (move.size() != 4) return 0; // O-O y O-O-O
 
         int fromCol = move[0] - 'a';
@@ -241,8 +256,7 @@ void Bot::orderMoves(const Board& board, std::vector<std::string>& moves) const 
 
         if (victim) {
             // MVV-LVA: priorizar capturar piezas caras con piezas baratas
-            score += 10 * board.getValPiece(victim->getId())
-                   - board.getValPiece(attacker->getId());
+            score += 10 * board.getValPiece(victim->getId()) - board.getValPiece(attacker->getId());
         } else if ((attacker->getId() == 'P' || attacker->getId() == 'p') &&
                    std::make_pair(toRow, toCol) == board.getEnPassantTarget()) {
             // Captura al paso
