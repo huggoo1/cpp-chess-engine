@@ -151,32 +151,82 @@ int Board::getCastlingRightsMask() const {
 
 
 bool Board::isSquareAttacked(int row, int col, PieceColor attacker) const {
-	int pawnDir = (attacker == PieceColor::White) ? 1 : -1;
-	int pawnRow = row + pawnDir;
-	char enemyPawnId = (attacker == PieceColor::White) ? 'P' : 'p';
+    bool white = (attacker == PieceColor::White);
 
-	for (int dc : {-1, 1}) {
-		int pawnCol = col + dc;
-		if (inside(pawnRow, pawnCol)) {
-			const Piece* p = board_[pawnRow][pawnCol].get();
-			if (p && p->getId() == enemyPawnId) return true;
-		}
-	}
+    // 1. Peones
+    int pawnRow = row + (white ? 1 : -1);
+    char pawnId = white ? 'P' : 'p';
+    for (int dc : {-1, 1}) {
+        int pawnCol = col + dc;
+        if (inside(pawnRow, pawnCol)) {
+            const Piece* p = board_[pawnRow][pawnCol].get();
+            if (p && p->getId() == pawnId) return true;
+        }
+    }
 
-	for (int i = 0; i < NROW; ++i) {
-		for (int j = 0; j < NCOL; ++j) {
-			const Piece* piece = board_[i][j].get();
-			if (!piece || piece->getColor() != attacker) continue;
-			if (piece->getId() == 'P' || piece->getId() == 'p') continue;
+    // 2. Caballos
+    char knightId = white ? 'N' : 'n';
+    static constexpr int KNIGHT_OFFSETS[8][2] = {
+        {-2, -1}, {-2, 1}, {-1, -2}, {-1, 2},
+        { 1, -2}, { 1, 2}, { 2, -1}, { 2, 1}
+    };
+    for (const auto& [dr, dc] : KNIGHT_OFFSETS) {
+        int r = row + dr, c = col + dc;
+        if (inside(r, c)) {
+            const Piece* p = board_[r][c].get();
+            if (p && p->getId() == knightId) return true;
+        }
+    }
 
-			auto moves = piece->getMoves(i, j, *this);
-			if (isMoveAchievable({row, col}, moves)) {
-				return true;
-			}
-		}
-	}
+    // 3. Rey enemigo
+    char kingId = white ? 'K' : 'k';
+    for (int dr = -1; dr <= 1; ++dr) {
+        for (int dc = -1; dc <= 1; ++dc) {
+            if (dr == 0 && dc == 0) continue;
+            int r = row + dr, c = col + dc;
+            if (inside(r, c)) {
+                const Piece* p = board_[r][c].get();
+                if (p && p->getId() == kingId) return true;
+            }
+        }
+    }
 
-	return false;
+    // 4. Diagonales (Alfil / Dama)
+    char bishopId = white ? 'B' : 'b';
+    char queenId  = white ? 'Q' : 'q';
+    static constexpr int DIAG_DIRS[4][2] = {{-1, -1}, {-1, 1}, {1, -1}, {1, 1}};
+    for (const auto& [dr, dc] : DIAG_DIRS) {
+        int r = row + dr, c = col + dc;
+        while (inside(r, c)) {
+            const Piece* p = board_[r][c].get();
+            if (p) {
+                char id = p->getId();
+                if (id == bishopId || id == queenId) return true;
+                break;
+            }
+            r += dr;
+            c += dc;
+        }
+    }
+
+    // 5. Rectas (Torre / Dama)
+    char rookId = white ? 'R' : 'r';
+    static constexpr int ORTHO_DIRS[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    for (const auto& [dr, dc] : ORTHO_DIRS) {
+        int r = row + dr, c = col + dc;
+        while (inside(r, c)) {
+            const Piece* p = board_[r][c].get();
+            if (p) {
+                char id = p->getId();
+                if (id == rookId || id == queenId) return true;
+                break;
+            }
+            r += dr;
+            c += dc;
+        }
+    }
+
+    return false;
 }
 
 bool Board::canCastleShort() const {
@@ -313,6 +363,7 @@ std::pair<bool, std::string> Board::movePiece(const char* move) {
 			return {false,"Cannot castle short\n"};
 		}
 		makeMove(move);
+		last_move_ = move;
 		return {true,""};
 	}
 
@@ -322,6 +373,7 @@ std::pair<bool, std::string> Board::movePiece(const char* move) {
 			return {false,"Cannot castle long\n"};
 		}
 		makeMove(move);
+		last_move_ = move;
 		return {true,""};
 	}
 
@@ -362,7 +414,7 @@ std::pair<bool, std::string> Board::movePiece(const char* move) {
 		std::cout << "Illegal Move\n";
 		return {false,"Illegal Move\n"};
 	}
-
+	last_move_ = move;
 	return {true,""};
 }
 
@@ -605,7 +657,6 @@ UndoState Board::makeMove(const char* move) {
 	undo.prevCastleBlackLong = castleBlackLong_;
 	undo.prevEnPassantTarget = enPassantTarget_;
 	undo.prevHalfMoveClock = halfMoveClock_;
-	undo.last_move = last_move_;
 
 	if (enPassantTarget_.first != -1) {
 		currentHash ^= Zobrist::en_passant_keys[enPassantTarget_.second];
@@ -646,7 +697,6 @@ UndoState Board::makeMove(const char* move) {
 		currentHash ^= Zobrist::side_key;
 
 		hashHistory_.push_back(currentHash);
-		last_move_ = move;
 		return undo;
 	}
 
@@ -683,7 +733,6 @@ UndoState Board::makeMove(const char* move) {
 		currentHash ^= Zobrist::side_key;
 
 		hashHistory_.push_back(currentHash);
-		last_move_ = move;
 		return undo;
 	}
 
@@ -762,7 +811,6 @@ UndoState Board::makeMove(const char* move) {
 
 	turn_ = (turn_ == PieceColor::White) ? PieceColor::Black : PieceColor::White;
 	hashHistory_.push_back(currentHash);
-	last_move_ = move ? move : "";
 	return undo;
 }
 
@@ -777,7 +825,6 @@ void Board::unmakeMove(UndoState& undo) {
 	castleBlackLong_ = undo.prevCastleBlackLong;
 	enPassantTarget_ = undo.prevEnPassantTarget;
 	halfMoveClock_ = undo.prevHalfMoveClock;
-	last_move_ = undo.last_move;
 	currentHash = undo.prevHash;
 
 	int row = (turn_ == PieceColor::White) ? 7 : 0;

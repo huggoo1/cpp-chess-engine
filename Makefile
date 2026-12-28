@@ -3,20 +3,29 @@ CXXFLAGS := -std=c++20 -Wall -Wextra -O3 -march=native
 LDLIBS   := -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 
 # Directorios
-BUILD_DIR := build/desktop
-WEB_DIR   := docs
-TARGET    := $(BUILD_DIR)/mychess
+BUILD_DIR  := build/desktop
+UCI_DIR    := build/uci
+WEB_DIR    := docs
+TARGET     := $(BUILD_DIR)/mychess
+UCI_TARGET := $(UCI_DIR)/mychess_uci
 
 # Fuentes (incluye tus subcarpetas)
-SRCS := $(wildcard *.cpp) \
+SRCS := $(filter-out main_uci.cpp,$(wildcard *.cpp)) \
         $(wildcard engine/*.cpp) \
         $(wildcard engine/pieces/*.cpp) \
         $(wildcard players/*.cpp) \
         $(wildcard view/*.cpp)
 
-# Los .o y .d se generan dentro de build/desktop respetando la estructura de carpetas
-OBJS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SRCS))
-DEPS := $(OBJS:.o=.d)
+UCI_SRCS := main_uci.cpp \
+            $(wildcard engine/*.cpp) \
+            $(wildcard engine/pieces/*.cpp) \
+            $(wildcard players/*.cpp)
+
+# Los .o y .d se generan dentro de build/desktop y build/uci respetando la estructura de carpetas
+OBJS     := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SRCS))
+DEPS     := $(OBJS:.o=.d)
+UCI_OBJS := $(patsubst %.cpp,$(UCI_DIR)/%.o,$(UCI_SRCS))
+UCI_DEPS := $(UCI_OBJS:.o=.d)
 
 # Configuración Web (Emscripten / GitHub Pages)
 EMXX           := em++
@@ -30,7 +39,7 @@ WEB_FLAGS      := -std=c++20 -O3 -DPLATFORM_WEB \
                   -s INITIAL_MEMORY=67108864 \
                   --preload-file assets
 
-.PHONY: all run web clean clean-web clean-all
+.PHONY: all run uci web clean clean-web clean-all
 
 all: $(TARGET)
 
@@ -46,6 +55,17 @@ $(BUILD_DIR)/%.o: %.cpp
 run: $(TARGET)
 	./$(TARGET)
 
+# Compilación del motor UCI (sin main.cpp, view/ ni Raylib)
+uci: $(UCI_TARGET)
+
+$(UCI_TARGET): $(UCI_OBJS)
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+$(UCI_DIR)/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
 # Compilación para GitHub Pages (salida en docs/)
 web:
 	@mkdir -p $(WEB_DIR)
@@ -60,4 +80,4 @@ clean-web:
 clean-all: clean clean-web
 
 # Incluye las dependencias de los .h para recompilar solo lo necesario
--include $(DEPS)
+-include $(DEPS) $(UCI_DEPS)
